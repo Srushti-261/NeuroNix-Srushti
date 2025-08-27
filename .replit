@@ -1,2 +1,14 @@
 [nix]
 channel = "stable-25_05"
+
+[workflows]
+runButton = "Resource Optimization Server"
+
+[[workflows.workflow]]
+name = "Resource Optimization Server"
+author = 46963000
+mode = "sequential"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "python resource_optimization_api.py"
