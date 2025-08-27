@@ -177,6 +177,52 @@
             color: #7f8c8d;
             text-transform: uppercase;
         }
+        
+        .environmental-alert {
+            padding: 10px;
+            margin: 5px 0;
+            border-left: 4px solid #e74c3c;
+            background-color: #fdf2f2;
+            border-radius: 4px;
+            font-size: 14px;
+        }
+        
+        .emission-record {
+            padding: 15px;
+            margin: 10px 0;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            background-color: #f9f9f9;
+        }
+        
+        .impact-high {
+            border-left: 5px solid #e74c3c;
+            background-color: #fdf2f2;
+        }
+        
+        .impact-medium {
+            border-left: 5px solid #f39c12;
+            background-color: #fff8e7;
+        }
+        
+        .impact-low {
+            border-left: 5px solid #27ae60;
+            background-color: #f0fff4;
+        }
+        
+        .impact-metrics {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 10px;
+            margin: 10px 0;
+        }
+        
+        .impact-metric {
+            padding: 8px;
+            background-color: #ecf0f1;
+            border-radius: 4px;
+            text-align: center;
+        }
     </style>
 </head>
 <body>
@@ -191,9 +237,33 @@
         <button onclick="optimizeDeployments()" class="btn-success">🎯 Optimize All</button>
         <button onclick="showAddResourceModal()">➕ Add Resource</button>
         <button onclick="showAddEmergencyModal()">🚨 Report Emergency</button>
+        <button onclick="showEmissionCalculatorModal()">🌍 Calculate Emissions</button>
     </div>
     
     <div class="dashboard">
+        <div class="card">
+            <h2>🌍 Environmental Impact</h2>
+            <div class="stats" id="environmentalStats">
+                <div class="stat-item">
+                    <div class="stat-value" id="totalEmissions">0</div>
+                    <div class="stat-label">Total CO₂ (tons)</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-value" id="affectedArea">0</div>
+                    <div class="stat-label">Affected Area (ha)</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-value" id="environmentalAlerts">0</div>
+                    <div class="stat-label">Environmental Alerts</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-value" id="avgImpactScore">0</div>
+                    <div class="stat-label">Avg Impact Score</div>
+                </div>
+            </div>
+            <div id="environmentalAlerts"></div>
+        </div>
+        
         <div class="card">
             <h2>📊 System Status</h2>
             <div class="stats" id="systemStats">
@@ -230,6 +300,11 @@
             <h2>🎯 Deployment Recommendations</h2>
             <div id="optimizationResults"></div>
         </div>
+        
+        <div class="optimization-results">
+            <h2>🌍 Environmental Impact Analysis</h2>
+            <div id="environmentalResults"></div>
+        </div>
     </div>
     
     <script>
@@ -248,7 +323,8 @@
                 await Promise.all([
                     loadResources(),
                     loadEmergencies(),
-                    loadOptimization()
+                    loadOptimization(),
+                    loadEnvironmentalData()
                 ]);
             } catch (error) {
                 console.error('Error refreshing data:', error);
@@ -489,6 +565,115 @@
                 }
             } catch (error) {
                 alert('Error registering emergency: ' + error.message);
+            }
+        }
+        
+        async function loadEnvironmentalData() {
+            try {
+                const summaryResponse = await fetch(`${API_BASE}/emissions/summary`);
+                const summaryData = await summaryResponse.json();
+                
+                const emissionsResponse = await fetch(`${API_BASE}/emissions`);
+                const emissionsData = await emissionsResponse.json();
+                
+                if (summaryData.status === 'success' && emissionsData.status === 'success') {
+                    displayEnvironmentalData(summaryData.data, emissionsData.data);
+                }
+            } catch (error) {
+                console.error('Error loading environmental data:', error);
+            }
+        }
+        
+        function displayEnvironmentalData(summary, emissions) {
+            // Update environmental stats
+            document.getElementById('totalEmissions').textContent = summary.total_emissions_tons || 0;
+            document.getElementById('affectedArea').textContent = summary.total_affected_area_hectares || 0;
+            document.getElementById('environmentalAlerts').textContent = summary.environmental_alerts?.length || 0;
+            document.getElementById('avgImpactScore').textContent = summary.average_impact_score || 0;
+            
+            // Display environmental alerts
+            const alertsContainer = document.getElementById('environmentalAlerts');
+            if (summary.environmental_alerts && summary.environmental_alerts.length > 0) {
+                alertsContainer.innerHTML = summary.environmental_alerts.map(alert => 
+                    `<div class="environmental-alert">⚠️ ${alert}</div>`
+                ).join('');
+            } else {
+                alertsContainer.innerHTML = '<div style="color: #27ae60;">✅ No environmental alerts</div>';
+            }
+            
+            // Display emission records
+            const resultsContainer = document.getElementById('environmentalResults');
+            if (emissions.length === 0) {
+                resultsContainer.innerHTML = '<p>No emission data available. Calculate emissions for active fires to see environmental impact.</p>';
+                return;
+            }
+            
+            let html = '<div class="stats">';
+            html += `<div class="stat-item"><div class="stat-value">${emissions.length}</div><div class="stat-label">Emission Events</div></div>`;
+            html += `<div class="stat-item"><div class="stat-value">${summary.total_emissions_tons}</div><div class="stat-label">Total CO₂ (tons)</div></div>`;
+            html += `<div class="stat-item"><div class="stat-value">${summary.total_affected_area_hectares}</div><div class="stat-label">Total Area (ha)</div></div>`;
+            html += '</div>';
+            
+            emissions.forEach(emission => {
+                const impactLevel = emission.environmental_impact.biodiversity_loss_estimate > 7 ? 'impact-high' : 
+                                 emission.environmental_impact.biodiversity_loss_estimate > 4 ? 'impact-medium' : 'impact-low';
+                
+                html += `<div class="emission-record ${impactLevel}">`;
+                html += `<h3>🔥 ${emission.emergency_id} - ${emission.vegetation_type} Fire</h3>`;
+                html += `<p><strong>Duration:</strong> ${emission.fire_duration_hours} hours | <strong>Area:</strong> ${emission.affected_area_hectares} hectares</p>`;
+                html += `<p><strong>CO₂ Released:</strong> ${emission.co2_released_tons.toFixed(1)} tons</p>`;
+                
+                html += '<div class="impact-metrics">';
+                html += `<div class="impact-metric"><strong>Air Quality Impact</strong><br>${emission.environmental_impact.air_quality_impact.toFixed(1)}/10</div>`;
+                html += `<div class="impact-metric"><strong>Soil Contamination</strong><br>${emission.environmental_impact.soil_contamination_risk.toFixed(1)}/10</div>`;
+                html += `<div class="impact-metric"><strong>Water Pollution</strong><br>${emission.environmental_impact.water_pollution_risk.toFixed(1)}/10</div>`;
+                html += `<div class="impact-metric"><strong>Biodiversity Loss</strong><br>${emission.environmental_impact.biodiversity_loss_estimate.toFixed(1)}/10</div>`;
+                html += `<div class="impact-metric"><strong>Recovery Time</strong><br>${emission.environmental_impact.recovery_time_months} months</div>`;
+                html += '</div>';
+                
+                html += '</div>';
+            });
+            
+            resultsContainer.innerHTML = html;
+        }
+        
+        function showEmissionCalculatorModal() {
+            const emergencyId = prompt('Emergency ID:');
+            const duration = parseFloat(prompt('Fire duration (hours):'));
+            const area = parseFloat(prompt('Affected area (hectares):'));
+            const vegetation = prompt('Vegetation type (forest, grassland, shrubland, agricultural, urban, wetland):') || 'forest';
+            
+            if (emergencyId && duration && area) {
+                calculateEmissions({
+                    emergency_id: emergencyId,
+                    fire_duration_hours: duration,
+                    affected_area_hectares: area,
+                    vegetation_type: vegetation
+                });
+            }
+        }
+        
+        async function calculateEmissions(emissionData) {
+            try {
+                const response = await fetch(`${API_BASE}/emissions/calculate`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(emissionData)
+                });
+                
+                const data = await response.json();
+                
+                if (data.status === 'success') {
+                    const result = data.data;
+                    alert(`Emission calculated successfully!\n\nCO₂ Released: ${result.emission_estimate.co2_released_tons.toFixed(1)} tons\nBiodiversity Impact: ${result.environmental_impact.biodiversity_loss_estimate.toFixed(1)}/10\nRecovery Time: ${result.environmental_impact.recovery_time_months} months`);
+                    refreshData();
+                } else {
+                    alert('Failed to calculate emissions: ' + data.message);
+                }
+            } catch (error) {
+                alert('Error calculating emissions: ' + error.message);
             }
         }
     </script>

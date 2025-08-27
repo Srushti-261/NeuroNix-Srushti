@@ -156,6 +156,84 @@ def release_resource():
     except Exception as e:
         return jsonify({"status": "error", "message": str(e)}), 400
 
+@app.route('/api/emissions/calculate', methods=['POST'])
+def calculate_emissions():
+    """Calculate carbon emissions for a fire emergency."""
+    try:
+        data = request.get_json()
+        
+        emission_estimate = engine.calculate_carbon_emissions(
+            emergency_id=data['emergency_id'],
+            fire_duration_hours=data['fire_duration_hours'],
+            affected_area_hectares=data['affected_area_hectares'],
+            vegetation_type=data.get('vegetation_type', 'forest')
+        )
+        
+        # Get long-term impact prediction
+        long_term_impact = engine.predict_long_term_impact(emission_estimate)
+        
+        response_data = {
+            "emission_estimate": {
+                "emergency_id": emission_estimate.emergency_id,
+                "co2_released_tons": emission_estimate.co2_released_tons,
+                "affected_area_hectares": emission_estimate.affected_area_hectares,
+                "vegetation_type": emission_estimate.vegetation_type,
+                "fire_duration_hours": emission_estimate.fire_duration_hours
+            },
+            "environmental_impact": {
+                "co2_emissions_kg": emission_estimate.environmental_impact.co2_emissions_kg,
+                "air_quality_impact": emission_estimate.environmental_impact.air_quality_impact,
+                "soil_contamination_risk": emission_estimate.environmental_impact.soil_contamination_risk,
+                "water_pollution_risk": emission_estimate.environmental_impact.water_pollution_risk,
+                "biodiversity_loss_estimate": emission_estimate.environmental_impact.biodiversity_loss_estimate,
+                "recovery_time_months": emission_estimate.environmental_impact.recovery_time_months
+            },
+            "long_term_prediction": long_term_impact
+        }
+        
+        return jsonify({"status": "success", "data": response_data}), 201
+    
+    except Exception as e:
+        return jsonify({"status": "error", "message": str(e)}), 400
+
+@app.route('/api/emissions/summary', methods=['GET'])
+def get_emissions_summary():
+    """Get summary of all carbon emissions."""
+    try:
+        summary = engine.get_total_emissions_summary()
+        return jsonify({"status": "success", "data": summary}), 200
+    
+    except Exception as e:
+        return jsonify({"status": "error", "message": str(e)}), 500
+
+@app.route('/api/emissions', methods=['GET'])
+def get_all_emissions():
+    """Get all carbon emission records."""
+    try:
+        emissions_data = []
+        for emission in engine.carbon_emissions:
+            emissions_data.append({
+                "emergency_id": emission.emergency_id,
+                "co2_released_tons": emission.co2_released_tons,
+                "affected_area_hectares": emission.affected_area_hectares,
+                "vegetation_type": emission.vegetation_type,
+                "fire_duration_hours": emission.fire_duration_hours,
+                "environmental_impact": {
+                    "co2_emissions_kg": emission.environmental_impact.co2_emissions_kg,
+                    "air_quality_impact": emission.environmental_impact.air_quality_impact,
+                    "soil_contamination_risk": emission.environmental_impact.soil_contamination_risk,
+                    "water_pollution_risk": emission.environmental_impact.water_pollution_risk,
+                    "biodiversity_loss_estimate": emission.environmental_impact.biodiversity_loss_estimate,
+                    "recovery_time_months": emission.environmental_impact.recovery_time_months
+                },
+                "timestamp": emission.timestamp
+            })
+        
+        return jsonify({"status": "success", "data": emissions_data}), 200
+    
+    except Exception as e:
+        return jsonify({"status": "error", "message": str(e)}), 500
+
 @app.route('/api/health', methods=['GET'])
 def health_check():
     """Health check endpoint."""
